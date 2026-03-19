@@ -19,8 +19,6 @@ from dm_cli.utils import show_image, show_csv
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.naive_bayes import GaussianNB
-from sklearn.svm import SVC
-from sklearn.ensemble import BaggingClassifier, AdaBoostClassifier, RandomForestClassifier
 from sklearn.metrics import (f1_score, roc_auc_score, precision_score,
                              recall_score, accuracy_score, roc_curve)
 from sklearn.preprocessing import StandardScaler
@@ -150,10 +148,6 @@ def train_classifiers(X_train, y_train):
     models = {
         'Decision Tree': DecisionTreeClassifier(max_depth=10, random_state=42),
         'Naive Bayes': GaussianNB(),
-        'SVM (Linear)': SVC(kernel='linear', C=100, probability=True, random_state=42, max_iter=5000),
-        'Bagging': BaggingClassifier(n_estimators=50, random_state=42),
-        'AdaBoost': AdaBoostClassifier(n_estimators=50, random_state=42),
-        'Random Forest': RandomForestClassifier(n_estimators=100, max_depth=15, random_state=42),
     }
 
     trained = {}

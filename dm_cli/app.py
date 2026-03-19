@@ -252,18 +252,13 @@ def menu_preprocessing(df, output_dir, config):
 def menu_pattern_mining(df, output_dir, config):
     """Pattern Mining sub-menu."""
     from dm_cli.pattern_mining import (prepare_transactions, run_apriori,
-                                        run_fp_growth, run_prefixspan,
-                                        mine_negative_patterns, evaluate_patterns,
-                                        top_patterns_table)
+                                        run_fp_growth, top_patterns_table)
 
     while True:
         choice = prompt("Pattern Mining:", [
             ("1", "Run All"),
             ("2", "Apriori (frequent itemsets)"),
             ("3", "FP-Growth (frequent itemsets)"),
-            ("4", "PrefixSpan (sequential patterns)"),
-            ("5", "Negative Pattern Mining (absent sequences)"),
-            ("6", "Evaluate Rules (lift, conviction)"),
             ("0", "Back to main menu"),
         ])
 
@@ -281,19 +276,6 @@ def menu_pattern_mining(df, output_dir, config):
             if tx_df is not None:
                 items = timer(run_fp_growth, tx_df, 0.02)
                 success(f"FP-Growth found {len(items)} frequent itemsets")
-        elif choice == '4':
-            results, seqs = timer(run_prefixspan, df, config, 0.01)
-            multi = [p for p, c in results if len(p) >= 2]
-            success(f"PrefixSpan found {len(multi)} multi-item sequential patterns")
-        elif choice == '5':
-            results, seqs = run_prefixspan(df, config, 0.01)
-            neg = timer(mine_negative_patterns, seqs, results, 0.01)
-            success(f"Found {len(neg)} negative patterns")
-        elif choice == '6':
-            tx_df, _ = prepare_transactions(df, config)
-            if tx_df is not None:
-                items, rules = run_apriori(tx_df, 0.02)
-                timer(evaluate_patterns, rules, output_dir)
         elif choice == '0':
             return
         else:
@@ -314,10 +296,6 @@ def menu_classification(df, output_dir, config):
             ("1", "Run All (all classifiers + SMOTE)"),
             ("2", "Decision Tree"),
             ("3", "Naive Bayes"),
-            ("4", "SVM (Linear, C=100)"),
-            ("5", "Bagging Classifier"),
-            ("6", "AdaBoost"),
-            ("7", "Random Forest"),
             ("0", "Back to main menu"),
         ])
 
@@ -334,20 +312,11 @@ def menu_classification(df, output_dir, config):
         # Single classifier mode
         from sklearn.tree import DecisionTreeClassifier
         from sklearn.naive_bayes import GaussianNB
-        from sklearn.svm import SVC
-        from sklearn.ensemble import (BaggingClassifier, AdaBoostClassifier,
-                                      RandomForestClassifier)
         import numpy as np
 
         model_map = {
             '2': ('Decision Tree', DecisionTreeClassifier(max_depth=10, random_state=42)),
             '3': ('Naive Bayes', GaussianNB()),
-            '4': ('SVM (Linear)', SVC(kernel='linear', C=100, probability=True,
-                                       random_state=42, max_iter=5000)),
-            '5': ('Bagging', BaggingClassifier(n_estimators=50, random_state=42)),
-            '6': ('AdaBoost', AdaBoostClassifier(n_estimators=50, random_state=42)),
-            '7': ('Random Forest', RandomForestClassifier(n_estimators=100,
-                                                           max_depth=15, random_state=42)),
         }
 
         if choice not in model_map:
@@ -378,19 +347,13 @@ def menu_classification(df, output_dir, config):
 def menu_clustering(df, output_dir, config):
     """Clustering & Outlier Detection sub-menu."""
     from dm_cli.clustering import (create_pattern_embeddings, kmeans_clustering,
-                                    hierarchical_clustering, dbscan_clustering,
-                                    validate_clusters, detect_outliers_grubbs,
-                                    lof_detection, visualize_clusters, outlier_report)
+                                    validate_clusters, visualize_clusters)
 
     while True:
         choice = prompt("Clustering & Outlier Detection:", [
             ("1", "Run All"),
             ("2", "K-Means (k=5)"),
-            ("3", "Hierarchical / Agglomerative (dendrogram)"),
-            ("4", "DBSCAN"),
-            ("5", "Grubbs' Test (statistical outliers)"),
-            ("6", "LOF — Local Outlier Factor"),
-            ("7", "Visualize Clusters (PCA + t-SNE)"),
+            ("3", "Visualize Clusters (PCA + t-SNE)"),
             ("0", "Back to main menu"),
         ])
 
@@ -400,7 +363,7 @@ def menu_clustering(df, output_dir, config):
         if choice == '1':
             from dm_cli.clustering import run_clustering
             timer(run_clustering, df, output_dir, config)
-            for f in ['dendrogram.png', 'clusters_kmeans.png', 'clusters_hierarchical.png']:
+            for f in ['clusters_kmeans.png']:
                 show_image(os.path.join(output_dir, f))
             success("All clustering tasks complete")
             continue
@@ -414,26 +377,6 @@ def menu_clustering(df, output_dir, config):
             labels, model = timer(kmeans_clustering, X, 5)
             success("K-Means clustering complete")
         elif choice == '3':
-            labels, sample_idx = timer(hierarchical_clustering, X, 5, output_dir)
-            show_image(os.path.join(output_dir, 'dendrogram.png'))
-            success("Hierarchical clustering complete, dendrogram opened")
-        elif choice == '4':
-            _, sample_idx = hierarchical_clustering(X, 5, output_dir)
-            labels = timer(dbscan_clustering, X, sample_idx, 0.8, 10)
-            success("DBSCAN clustering complete")
-        elif choice == '5':
-            import numpy as np
-            sample_size = min(10000, len(X))
-            np.random.seed(42)
-            sample = X[np.random.choice(len(X), sample_size, replace=False)]
-            outliers = timer(detect_outliers_grubbs, sample)
-            success(f"Grubbs' test found {len(outliers)} outlier indices")
-        elif choice == '6':
-            lof_labels, lof_scores, lof_idx = timer(lof_detection, X, 20)
-            report = outlier_report(embed_df, lof_labels, lof_scores, [], lof_idx,
-                                    output_dir, config, df)
-            success(f"LOF detected outliers, report saved")
-        elif choice == '7':
             labels, _ = kmeans_clustering(X, 5)
             timer(visualize_clusters, X, labels, output_dir, 'KMeans')
             show_image(os.path.join(output_dir, 'clusters_kmeans.png'))
@@ -556,16 +499,10 @@ def run_all_pipeline(data_path, output_dir, config):
         print(f"  OLAP cube shape:      {WHITE}{cube.shape}{RESET}")
     if apriori_items is not None and len(apriori_items) > 0:
         print(f"  Frequent itemsets:    {WHITE}{len(apriori_items)}{RESET}")
-    if seq_pats:
-        print(f"  Sequential patterns:  {WHITE}{len([p for p,c in seq_pats if len(p)>=2])}{RESET}")
-    if neg_pats:
-        print(f"  Negative patterns:    {WHITE}{len(neg_pats)}{RESET}")
     if len(results_df) > 0:
         print(f"  Classifiers tested:   {WHITE}{len(results_df)}{RESET}")
     if val_df is not None and len(val_df) > 0 and 'Silhouette' in val_df.columns:
         print(f"  Best silhouette:      {WHITE}{val_df['Silhouette'].max():.4f}{RESET}")
-    if outlier_df is not None and len(outlier_df) > 0:
-        print(f"  Outliers found:       {WHITE}{len(outlier_df)}{RESET}")
     print(f"  Time elapsed:         {WHITE}{elapsed:.1f}s{RESET}")
     print(f"  Outputs saved to:     {WHITE}{os.path.abspath(output_dir)}/{RESET}")
     print(f"{GREEN}{'=' * 55}{RESET}\n")
